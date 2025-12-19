@@ -1,0 +1,7 @@
+htdocs/*
+!htdocs/index.php
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

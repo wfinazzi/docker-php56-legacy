@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manual de Dockerização - PHP 5.6 Legado</title>
+    <style>
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #24292f;
+            --code-bg: #f6f8fa;
+            --border-color: #d0d7de;
+            --link-color: #0969da;
+            --pre-bg: #f6f8fa;
+            --h-color: #24292f;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #0d1117;
+                --text-color: #c9d1d9;
+                --code-bg: #161b22;
+                --border-color: #30363d;
+                --link-color: #58a6ff;
+                --pre-bg: #161b22;
+                --h-color: #e6edf3;
+            }
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+            line-height: 1.6;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        h1, h2, h3 {
+            color: var(--h-color);
+            margin-top: 24px;
+            margin-bottom: 16px;
+            font-weight: 600;
+            line-height: 1.25;
+        }
+        h1 { font-size: 2em; border-bottom: 1px solid var(--border-color); padding-bottom: .3em; }
+        h2 { font-size: 1.5em; border-bottom: 1px solid var(--border-color); padding-bottom: .3em; }
+        h3 { font-size: 1.25em; }
+        p { margin-top: 0; margin-bottom: 16px; }
+        a { color: var(--link-color); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        code {
+            font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+            font-size: 85%;
+            background-color: var(--code-bg);
+            padding: 0.2em 0.4em;
+            border-radius: 6px;
+        }
+        pre {
+            padding: 16px;
+            overflow: auto;
+            font-size: 85%;
+            line-height: 1.45;
+            background-color: var(--pre-bg);
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            position: relative;
+        }
+        pre code {
+            background-color: transparent;
+            padding: 0;
+        }
+        blockquote {
+            margin: 0 0 16px;
+            padding: 0 1em;
+            color: #57606a;
+            border-left: 0.25em solid var(--border-color);
+        }
+        ul, ol { padding-left: 2em; margin-bottom: 16px; }
+        
+        /* Copy Button */
+        .copy-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            padding: 5px 10px;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            color: var(--text-color);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        pre:hover .copy-btn {
+            opacity: 1;
+        }
+        .copy-btn:active {
+            background-color: var(--border-color);
+        }
+        @media print {
+            body { max-width: 100%; padding: 0; color: black; background: white; }
+            pre, code { background: #f6f8fa; border: 1px solid #ccc; color: black; }
+            .copy-btn { display: none; }
+            h1, h2 { border-bottom: 1px solid black; }
+        }
+    </style>
+</head>
+<body>
+
+<h1>Manual de Dockerização para Ambiente PHP 5.6 Legado</h1>
+
+<p>Este manual descreve passo a passo como migrar um ambiente de desenvolvimento XAMPP/WAMP legado com múltiplos projetos PHP 5.6 para containers Docker, mantendo suporte a conexões MySQL, Firebird e SQL Server.</p>
+
+<hr>
+
+<h2>1. Instalação do Docker e Docker Compose</h2>
+<p>O objetivo é rodar este ambiente em Linux (seja em um servidor, desktop ou WSL2 no Windows).</p>
+
+<h3>Passo 1: Atualizar o sistema</h3>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>sudo apt-get update
+sudo apt-get install ca-certificates curl gnupg</code></pre>
+
+<h3>Passo 2: Instalar o Docker Engine</h3>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code># Adicionar a chave GPG oficial do Docker
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+sudo chmod a+r /etc/apt/keyrings/docker.gpg
+
+# Configurar o repositório
+echo \
+  "deb [arch="$(dpkg --print-architecture)" signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  "$(. /etc/os-release && echo "$VERSION_CODENAME")" stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+# Instalar pacotes
+sudo apt-get update
+sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin</code></pre>
+
+<h3>Passo 3: Verificar instalação</h3>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker --version
+docker compose version</code></pre>
+
+<blockquote>
+    <p><strong>Nota:</strong> Certifique-se de que seu usuário tenha permissão para rodar o Docker (adicione ao grupo <code>docker</code> com <code>sudo usermod -aG docker $USER</code>).</p>
+</blockquote>
+
+<hr>
+
+<h2>2. Estrutura Recomendada de Pastas</h2>
+<p>Para simular o comportamento do XAMPP onde todos os projetos ficam dentro de <code>htdocs</code>, usaremos a seguinte estrutura no servidor/máquina host:</p>
+
+<pre><code>/home/usuario/php56/             &lt;-- Pasta raiz do seu ambiente
+├── docker/                      &lt;-- Arquivos de configuração do Docker
+│   └── Dockerfile              &lt;-- Receita da imagem PHP 5.6 customizada
+├── htdocs/                      &lt;-- Pasta onde ficarão seus 20+ sistemas
+│   ├── sistema1/
+│   ├── sistema2/
+│   └── index.php
+└── docker-compose.yml           &lt;-- Orquestrador dos containers</code></pre>
+
+<hr>
+
+<h2>3. Criação do Dockerfile (PHP 5.6 + Extensões)</h2>
+<p>O PHP 5.6 chegou ao fim da vida (EOL), então precisamos ajustar os repositórios do Debian para conseguir instalar pacotes.</p>
+<p>Crie o arquivo <code>docker/Dockerfile</code> com o seguinte conteúdo:</p>
+
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>FROM php:5.6-apache
+
+# Ajustar repositórios do Debian Stretch (EOL) para archive.debian.org
+RUN echo "deb http://archive.debian.org/debian stretch main" > /etc/apt/sources.list && \
+    echo "deb http://archive.debian.org/debian-security stretch/updates main" >> /etc/apt/sources.list
+
+# Instalar dependências do sistema
+RUN apt-get update && apt-get install -y --force-yes \
+    libpng-dev \
+    libjpeg-dev \
+    libfreetype6-dev \
+    libmcrypt-dev \
+    libxml2-dev \
+    freetds-dev \
+    freetds-bin \
+    firebird-dev \
+    libsybdb5 \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Configurar e instalar extensões PHP
+# GD (Gráficos)
+RUN docker-php-ext-configure gd --with-freetype-dir=/usr/include/ --with-jpeg-dir=/usr/include/
+
+# SQL Server (FreeTDS) - Linkar bibliotecas
+RUN ln -s /usr/lib/x86_64-linux-gnu/libsybdb.so /usr/lib/
+
+# Configurar extensão MSSQL (Legado)
+RUN docker-php-ext-configure mssql --with-libdir=lib/x86_64-linux-gnu
+
+# Instalar extensões PHP
+RUN docker-php-ext-install \
+    mysql \
+    mysqli \
+    pdo \
+    pdo_mysql \
+    gd \
+    mbstring \
+    soap \
+    interbase \
+    pdo_dblib \
+    mssql \
+    mcrypt
+
+# Habilitar mod_rewrite do Apache
+RUN a2enmod rewrite
+
+# Configuração básica do FreeTDS para compatibilidade
+RUN echo "[global]\n\
+tds version = 8.0\n\
+text size = 64512\n\
+client charset = UTF-8" > /etc/freetds/freetds.conf
+
+WORKDIR /var/www/html</code></pre>
+
+<hr>
+
+<h2>4. Criação do docker-compose.yml</h2>
+<p>Este arquivo define como o container vai rodar. Ele mapeia a porta 80 e o volume de arquivos.</p>
+<p>Crie o arquivo <code>docker-compose.yml</code> na raiz:</p>
+
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>services:
+  # Container da Aplicação (Apache + PHP 5.6)
+  app:
+    build: 
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: legado_php56
+    ports:
+      - "80:80"
+    volumes:
+      # Monta a pasta local 'htdocs' dentro do container
+      - ./htdocs:/var/www/html
+    environment:
+      - ALLOW_OVERRIDE=true
+    restart: unless-stopped
+    # Descomente abaixo se precisar conectar ao host (para acessar bancos locais fora do docker)
+    # extra_hosts:
+    #   - "host.docker.internal:host-gateway"</code></pre>
+
+<hr>
+
+<h2>5. Como Montar o Volume e Acessar Projetos</h2>
+<ol>
+    <li>Mova todas as pastas dos seus projetos (antigamente em <code>C:\xampp\htdocs</code>) para a pasta <code>htdocs</code> criada na estrutura acima.</li>
+    <li>O Docker Compose já está configurado para espelhar essa pasta. Qualquer alteração feita no arquivo local reflete imediatamente no container.</li>
+</ol>
+
+<h3>Acessando via Navegador</h3>
+<p>Como mapeamos a porta 80, o acesso é idêntico ao XAMPP:</p>
+<ul>
+    <li><strong>Raiz:</strong> <code>http://localhost/</code> (Lista os arquivos se não houver index.php)</li>
+    <li><strong>Projeto A:</strong> <code>http://localhost/projeto_a</code></li>
+    <li><strong>Projeto B:</strong> <code>http://localhost/projeto_b</code></li>
+</ul>
+
+<h3>Acessando de Outra Máquina (Rede Local)</h3>
+<p>Se você quer acessar este ambiente a partir de outro computador na mesma rede:</p>
+<ol>
+    <li>Descubra o IP do seu servidor Linux:
+        <pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>hostname -I</code></pre>
+        <p>(Exemplo de saída: <code>192.168.1.50</code>)</p>
+    </li>
+    <li>No outro computador, abra o navegador e digite:<br>
+        <code>http://192.168.1.50/</code><br>
+        ou<br>
+        <code>http://192.168.1.50/projeto_a</code>
+    </li>
+</ol>
+
+<blockquote>
+    <p><strong>Nota:</strong> Se não abrir, verifique se o <strong>Firewall</strong> do servidor Linux está bloqueando a porta 80.<br>
+    Para liberar no Ubuntu/Debian: <code>sudo ufw allow 80</code></p>
+</blockquote>
+
+<hr>
+
+<h2>10. Solução de Problemas (Troubleshooting)</h2>
+
+<h3>Erro: "Forbidden - You don't have permission to access / on this server"</h3>
+<p>Isso acontece por 2 motivos principais:</p>
+
+<h4>Motivo 1: Permissões de Arquivo (Mais provável)</h4>
+<p>Os arquivos copiados estão "trancados". Rode este comando para liberar acesso total (ambiente dev):</p>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>chmod -R 777 htdocs</code></pre>
+
+<h4>Motivo 2: Falta de arquivo index.php</h4>
+<p>Se você apagou o arquivo <code>index.php</code> da raiz da pasta <code>htdocs</code> e só tem pastas de projetos lá dentro, o Apache tenta listar os diretórios, o que é bloqueado por segurança.</p>
+<ul>
+    <li><strong>Teste:</strong> Tente acessar direto a pasta do projeto: <code>http://192.168.1.50/nome_do_projeto</code></li>
+    <li><strong>Correção:</strong> Crie um arquivo <code>index.php</code> vazio ou com um "Olá" na raiz de <code>htdocs</code>.</li>
+</ul>
+
+<h4>Motivo 3: Listagem de Diretórios Desativada (Igual XAMPP)</h4>
+<p>Se você quer ver a lista de pastas ao acessar o IP (comportamento padrão do XAMPP), você precisa ativar isso manualmente, pois o Docker bloqueia por segurança.</p>
+<ul>
+    <li><strong>Solução:</strong> Crie um arquivo chamado <code>.htaccess</code> dentro da pasta <code>htdocs</code> com o conteúdo:
+        <pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>Options +Indexes</code></pre>
+        Isso forçará o Apache a mostrar a lista de pastas.
+    </li>
+</ul>
+
+<h3>Erro: "Internal Server Error" (Erro 500)</h3>
+<p>Significa que o PHP quebrou ou o <code>.htaccess</code> está com comando inválido.</p>
+
+<p><strong>Como descobrir o erro real:</strong></p>
+<ol>
+    <li>Rode no terminal:
+        <pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose logs -f</code></pre>
+    </li>
+    <li>Atualize a página no navegador.</li>
+    <li>O erro detalhado aparecerá no terminal (ex: <code>PHP Fatal error: Call to undefined function...</code>).</li>
+</ol>
+
+<p><strong>Causas Comuns:</strong></p>
+<ul>
+    <li><strong>Erro de PHP:</strong> Falta de conexão com banco, variável indefinida, etc.</li>
+    <li><strong>Erro no .htaccess:</strong> Comandos antigos (Apache 2.2) que não funcionam no 2.4 (ex: <code>Order allow,deny</code>). Tente renomear o <code>.htaccess</code> para <code>.htaccess_bkp</code> e veja se o site carrega.</li>
+</ul>
+
+<h3>Erro: "Invalid command '\xef\xbb\xbfRewriteEngine'"</h3>
+<p>Isso significa que o arquivo <code>.htaccess</code> foi salvo no Windows com codificação <strong>"UTF-8 com BOM"</strong>. O Linux não entende esses caracteres invisíveis no começo do arquivo.</p>
+
+<p><strong>Solução Rápida (Linux):</strong></p>
+<p>Rode este comando para limpar os caracteres invisíveis de todos os arquivos <code>.htaccess</code>:</p>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>find . -name ".htaccess" -type f -exec sed -i '1s/^\xEF\xBB\xBF//' {} +</code></pre>
+
+<p><strong>Solução (Windows):</strong></p>
+<p>Abra o arquivo no Notepad++ ou VS Code e salve como <strong>"UTF-8 sem BOM"</strong>.</p>
+
+<h3>Erro: "Call to undefined function mssql_connect()"</h3>
+<p>Se você já mudou o driver para <code>mssql</code> e continua recebendo este erro, significa que o container antigo (sem suporte a MSSQL) ainda está rodando ou o servidor está usando o Dockerfile antigo.</p>
+
+<p><strong>Solução Obrigatória:</strong></p>
+<ol>
+    <li><strong>Copie novamente</strong> a pasta <code>docker</code> e o arquivo <code>docker-compose.yml</code> do seu Windows para o servidor Linux (substituindo os antigos).
+        <p><em>(Eu atualizei esses arquivos no seu Windows, mas o Linux não sabe disso magicamente.)</em></p>
+    </li>
+    <li>Reconstrua o container no servidor:
+        <pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose up -d --build</code></pre>
+    </li>
+</ol>
+
+<p><strong>Verificação:</strong></p>
+<p>Para ter certeza que instalou, crie um arquivo <code>info.php</code> com <code>&lt;?php phpinfo(); ?&gt;</code> e busque por "mssql" na página, ou rode no terminal:</p>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose exec web php -m | grep mssql</code></pre>
+<p>Se não aparecer nada, o build falhou ou você não rodou com <code>--build</code>.</p>
+
+<h3>Erro: "Call to undefined function sqlsrv_connect()"</h3>
+<p>Este erro acontece porque a função <code>sqlsrv_connect</code> é do driver oficial da Microsoft para Windows. No Linux (PHP 5.6), usamos o driver <code>mssql</code> (FreeTDS).</p>
+
+<p><strong>Solução (CodeIgniter):</strong></p>
+<ol>
+    <li>Edite o arquivo de configuração de banco de dados do seu projeto (geralmente <code>application/config/database.php</code>).</li>
+    <li>Mude o driver de <code>'sqlsrv'</code> para <code>'mssql'</code>:
+        <pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>$db['default']['dbdriver'] = 'mssql';</code></pre>
+        <p><em>(Nota: Se usar PDO, mude para 'pdo' e o subdriver para 'dblib')</em></p>
+    </li>
+    <li><strong>Reconstrua o container:</strong> Como adicionei suporte a MSSQL agora, você precisa rodar:
+        <pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose up -d --build</code></pre>
+    </li>
+</ol>
+
+<h3>Erro: "service 'web' is not running" ou Container Caindo</h3>
+<p>Se você roda <code>docker compose up -d</code>, mas logo depois ele morre (Exit 1), o comando <code>exec</code> não vai funcionar.</p>
+
+<p><strong>Como descobrir o motivo da morte:</strong></p>
+<p>Rode o container sem o modo "detached" (sem o <code>-d</code>) para ver o erro na tela:</p>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose up</code></pre>
+<p><em>(Para sair, use Ctrl+C)</em>.</p>
+
+<p><strong>Erros comuns que derrubam o container:</strong></p>
+<ul>
+    <li>Porta 80 já em uso por outro serviço (Apache/Nginx do servidor).</li>
+    <li>Erro de sintaxe grave no Apache.</li>
+</ul>
+
+<h3>Erro: "Session: Configured save path '' is not a directory"</h3>
+<p>O CodeIgniter está tentando salvar a sessão numa pasta que não existe ou não tem permissão.</p>
+
+<p><strong>Solução:</strong></p>
+<ol>
+    <li>Edite o arquivo <code>application/config/config.php</code> do seu projeto.</li>
+    <li>Procure por <code>$config['sess_save_path']</code>.</li>
+    <li>Altere para:
+        <pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>$config['sess_save_path'] = '/tmp';</code></pre>
+        <p><em>(A pasta <code>/tmp</code> sempre existe no Linux e tem permissão de escrita).</em></p>
+    </li>
+</ol>
+
+<h3>Erro: "Unable to locate the model you have specified: Login_model"</h3>
+<p>Este é o erro mais clássico de migração Windows -> Linux.</p>
+<ul>
+    <li><strong>No Windows:</strong> <code>Login_model.php</code>, <code>login_model.php</code> e <code>LOGIN_MODEL.PHP</code> são o mesmo arquivo.</li>
+    <li><strong>No Linux:</strong> Eles são arquivos diferentes. O Linux é <em>Case Sensitive</em> (diferencia maiúsculas de minúsculas).</li>
+</ul>
+
+<p><strong>Solução:</strong></p>
+<p>O CodeIgniter (e boas práticas PHP) exige que a <strong>Classe</strong> e o <strong>Arquivo</strong> tenham a inicial maiúscula.</p>
+<ol>
+    <li>Vá na pasta <code>application/models/</code>.</li>
+    <li>Renomeie <code>login_model.php</code> (tudo minúsculo) para <code>Login_model.php</code> (Primeira letra maiúscula).</li>
+    <li>Faça o mesmo para Controllers e Libraries se der erro similar.</li>
+</ol>
+
+<h3>Erro: "A conexão foi recusada" ao usar HTTPS</h3>
+<p>O Docker que configuramos roda apenas na porta <strong>80 (HTTP)</strong>. Não configuramos certificado SSL (HTTPS) neste manual.</p>
+<ul>
+    <li><strong>Errado:</strong> <code>https://10.0.140.131/painel</code> (Vai recusar a conexão)</li>
+    <li><strong>Certo:</strong> <code>http://10.0.140.131/painel</code> (Sem o 's')</li>
+</ul>
+<p><strong>Solução:</strong> Verifique a URL no navegador. Se o Chrome estiver forçando HTTPS, tente abrir numa aba anônima ou limpar o cache.</p>
+
+<h3>Erro: "Cannot modify header information - headers already sent"</h3>
+<p>Este erro diz exatamente onde está o problema: "output started at .../util_helper.php:749".</p>
+<p>Isso acontece porque existe algum espaço em branco, quebra de linha ou caractere invisível (BOM) <strong>antes</strong> do PHP tentar redirecionar a página.</p>
+
+<p><strong>Solução:</strong></p>
+<ol>
+    <li>Abra o arquivo mencionado no erro (ex: <code>application/helpers/util_helper.php</code> ou <code>Template.php</code>).</li>
+    <li><strong>Verifique a linha 1:</strong> Se houver qualquer espaço antes de <code>&lt;?php</code>, apague.</li>
+    <li><strong>Verifique a última linha:</strong> Se o arquivo termina com <code>?&gt;</code>, remova essa tag.
+        <p><em>Se não tiver tag de fechamento, garanta que não há linhas em branco extras no final do arquivo.</em></p>
+    </li>
+</ol>
+
+<h4>Variação: "output started at .../core/Exceptions.php"</h4>
+<p>Isso significa que ocorreu um <strong>outro erro</strong> antes (ex: Banco de dados, Arquivo não encontrado) e o CodeIgniter tentou exibir esse erro.</p>
+<ul>
+    <li><strong>Solução:</strong> Ignore o aviso dos headers e procure pelo <strong>erro real</strong> que está aparecendo na tela (geralmente acima desse aviso) ou nos logs.</li>
+</ul>
+
+<hr>
+
+<h2>11. Resumo da Migração</h2>
+<ol>
+    <li>Instale Docker e Compose.</li>
+    <li>Crie as pastas <code>docker</code> e <code>htdocs</code>.</li>
+    <li>Copie os arquivos <code>Dockerfile</code> e <code>docker-compose.yml</code>.</li>
+    <li>Coloque seus projetos em <code>htdocs</code>.</li>
+    <li>Rode <code>docker compose up -d</code>.</li>
+    <li>Ajuste as strings de conexão dos bancos de dados (host) se necessário.</li>
+<hr>
+
+<h2>6. Comandos Principais</h2>
+<p>Abra o terminal na pasta onde está o <code>docker-compose.yml</code> e use:</p>
+
+<h3>Subir o ambiente</h3>
+<p>Este comando constrói a imagem (na primeira vez) e inicia o container.</p>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose up -d</code></pre>
+<ul><li><code>-d</code>: Roda em segundo plano (detached).</li></ul>
+
+<h3>Verificar logs</h3>
+<p>Se algo der errado ou para ver erros do PHP/Apache:</p>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose logs -f</code></pre>
+
+<h3>Entrar no container</h3>
+<p>Para rodar comandos dentro do Linux do container (ex: instalar algo manualmente, verificar arquivos):</p>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose exec app bash</code></pre>
+
+<h3>Reiniciar o ambiente (Derrubar e Subir)</h3>
+<p>Se algo travar ou você mudar configurações:</p>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose down
+docker compose up -d</code></pre>
+
+<h3>Forçar recriação da imagem</h3>
+<p>Se você alterou o <code>Dockerfile</code> (ex: adicionou uma nova extensão), precisa reconstruir:</p>
+<pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose up -d --build</code></pre>
+
+<hr>
+
+<h2>7. Dicas para Sistemas Legados</h2>
+
+<h3>Conexão com Banco de Dados</h3>
+<p>Como os sistemas agora rodam dentro de um container isolado, <code>localhost</code> refere-se ao próprio container, não à sua máquina.</p>
+<ul>
+    <li><strong>Para conectar num banco na sua máquina (Host):</strong>
+        <ul><li>Host: <code>host.docker.internal</code> (configure isso no seu <code>database.php</code> ou <code>config.php</code>).</li></ul>
+    </li>
+    <li><strong>Para conectar num banco em outro servidor da rede:</strong>
+        <ul><li>Host: IP do servidor (ex: <code>192.168.1.50</code>). O container tem acesso à rede externa por padrão.</li></ul>
+    </li>
+</ul>
+
+<h3>Permissões de Arquivos</h3>
+<p>O Apache no container roda geralmente como usuário <code>www-data</code> (ID 33). No Linux, pode haver conflito de permissão de escrita (ex: uploads, logs).</p>
+<ul>
+    <li><strong>Solução rápida (Dev):</strong> Dê permissão total na pasta <code>htdocs</code> local: <code>chmod -R 777 htdocs</code>.</li>
+    <li><strong>Solução correta:</strong> Alinhar o UID do usuário do container com o seu usuário local (avançado).</li>
+</ul>
+
+<h3>VirtualHosts (Opcional)</h3>
+<p>Se você usava domínios como <code>sistema.local</code>, pode configurar VirtualHosts criando um arquivo <code>vhosts.conf</code> e mapeando-o para <code>/etc/apache2/sites-enabled/</code> via volumes, mas para manter a simplicidade e compatibilidade com a estrutura de pastas do XAMPP (<code>localhost/pasta</code>), a configuração padrão acima é ideal.</p>
+
+<hr>
+
+<h2>8. Versionamento com Git (Pull/Push)</h2>
+<p>Esta é uma dúvida comum. Existem duas formas de trabalhar com Git neste ambiente:</p>
+
+<h3>Opção A: Git na sua Máquina (Recomendado)</h3>
+<p>Como a pasta <code>htdocs</code> está mapeada dentro do container, você <strong>não precisa</strong> rodar o git lá dentro.
+Use o Git instalado no seu computador (Host), ou ferramentas visuais como GitKraken, VS Code, SourceTree.</p>
+<ol>
+    <li>No seu terminal local, navegue até a pasta do projeto: <code>cd htdocs/meu-projeto</code></li>
+    <li>Rode <code>git pull</code>, <code>git push</code> normalmente.</li>
+    <li>O código atualizado aparece instantaneamente para o servidor Apache dentro do container.</li>
+</ol>
+<p><strong>Vantagem:</strong> Não precisa configurar chaves SSH nem senhas dentro do container.</p>
+
+<h3>Opção B: Git dentro do Container</h3>
+<p>Se você realmente precisa rodar comandos git de dentro do container (ex: scripts de deploy automatizado):</p>
+
+<ol>
+    <li>A imagem Docker criada neste manual já inclui o <code>git</code> instalado.</li>
+    <li>Entre no container:
+        <pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code>docker compose exec app bash</code></pre>
+    </li>
+    <li>Navegue até a pasta: <code>cd /var/www/html/meu-projeto</code></li>
+    <li>Rode os comandos git.
+        <ul>
+            <li><strong>Atenção:</strong> Você precisará digitar suas credenciais (usuário/senha) ou configurar chaves SSH dentro do container a cada reinicialização, pois o container é efêmero (perde dados que não estão nos volumes ao ser recriado).</li>
+        </ul>
+    </li>
+</ol>
+
+<hr>
+
+<h2>9. Como Transferir Arquivos (Windows -> Linux)</h2>
+<p>Esta etapa depende de onde seu Linux está rodando.</p>
+
+<h3>Cenário A: Servidor Remoto (VPS, Cloud, Outra máquina)</h3>
+<p>A forma mais fácil é usar o <strong>FileZilla</strong> (ou WinSCP) via SFTP.</p>
+
+<blockquote>
+    <p><strong>Importante:</strong> Você <strong>NÃO</strong> precisa instalar nada no servidor Linux. O servidor já tem o serviço SSH que aceita a conexão. O FileZilla é instalado apenas no <strong>seu Windows</strong>.</p>
+</blockquote>
+
+<ol>
+    <li>Instale o <strong>FileZilla Client</strong> no seu Windows.</li>
+    <li>Abra o FileZilla e configure:
+        <ul>
+            <li><strong>Host:</strong> IP do servidor Linux (ex: <code>192.168.1.50</code> ou <code>meusite.com</code>)</li>
+            <li><strong>Usuário/Senha:</strong> Os mesmos que você usa para entrar no terminal.</li>
+            <li><strong>Porta:</strong> <code>22</code> (SFTP).</li>
+        </ul>
+    </li>
+    <li>Clique em <strong>Conexão Rápida</strong>.</li>
+    <li>No lado esquerdo (Windows), navegue até <code>C:\xampp\htdocs</code>.</li>
+    <li>No lado direito (Linux), navegue até a pasta criada: <code>/home/seu_usuario/php56/htdocs</code>.</li>
+    <li>Arraste as pastas dos projetos da esquerda para a direita.</li>
+</ol>
+
+<blockquote>
+    <p><strong>Dica de Ouro:</strong> Se tiver muitos arquivos pequenos, <strong>compacte (zipe)</strong> tudo numa pasta única no Windows (<code>projetos.zip</code>).</p>
+    <p>Prefira usar <strong>.ZIP</strong>, pois o Linux abre nativamente com <code>unzip projetos.zip</code>.</p>
+    <p><strong>Se usar .RAR:</strong> O Linux não abre .rar por padrão. Você precisará instalar o descompactador antes:</p>
+    <ol>
+        <li><code>sudo apt-get install unrar</code></li>
+        <li><code>unrar x projetos.rar</code></li>
+    </ol>
+</blockquote>
+
+<h3>Dúvida Comum: "Posso usar o PuTTY?"</h3>
+<p>O <strong>PuTTY</strong> serve apenas para digitar comandos (terminal), ele não envia arquivos.</p>
+<p>Porém, se você instalou o pacote completo do PuTTY, você tem uma ferramenta chamada <code>pscp</code> (linha de comando) ou pode instalar o <strong>WinSCP</strong>.</p>
+<ul>
+    <li><strong>Recomendação:</strong> Baixe o <strong>WinSCP</strong> ou <strong>FileZilla</strong>. Eles usam a mesma conexão SSH do PuTTY (porta 22), mas permitem arrastar e soltar arquivos visualmente.</li>
+</ul>
+
+<h3>Cenário B: WSL2 (Linux dentro do Windows)</h3>
+<p>Se você está rodando o Linux no próprio Windows via WSL, você pode acessar os arquivos do Windows diretamente pelo terminal.</p>
+<ol>
+    <li>Abra o terminal do seu Linux (Ubuntu/Debian).</li>
+    <li>Rode o comando de cópia:
+        <pre><button class="copy-btn" onclick="copyToClipboard(this)">Copiar</button><code># Copia tudo do XAMPP para a pasta do projeto atual
+cp -r /mnt/c/xampp/htdocs/* ~/php56/htdocs/</code></pre>
+        <p><em>(Nota: <code>/mnt/c/</code> é como o Linux enxerga seu Disco C:)</em></p>
+    </li>
+</ol>
+
+<hr>
+
+<h2>10. Resumo da Migração</h2>
+<ol>
+    <li>Instale Docker e Compose.</li>
+    <li>Crie as pastas <code>docker</code> e <code>htdocs</code>.</li>
+    <li>Copie os arquivos <code>Dockerfile</code> e <code>docker-compose.yml</code>.</li>
+    <li>Coloque seus projetos em <code>htdocs</code>.</li>
+    <li>Rode <code>docker compose up -d</code>.</li>
+    <li>Ajuste as strings de conexão dos bancos de dados (host) se necessário.</li>
+</ol>
+
+<script>
+    function copyToClipboard(button) {
+        const pre = button.parentElement;
+        const code = pre.querySelector('code');
+        const text = code.innerText;
+        
+        navigator.clipboard.writeText(text).then(() => {
+            const originalText = button.innerText;
+            button.innerText = 'Copiado!';
+            setTimeout(() => {
+                button.innerText = originalText;
+            }, 2000);
+        }).catch(err => {
+            console.error('Erro ao copiar:', err);
+        });
+    }
+</script>
+
+</body>
+</html>

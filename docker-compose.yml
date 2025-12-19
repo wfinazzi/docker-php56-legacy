@@ -1,0 +1,18 @@
+services:
+  # Container da Aplicação (Apache + PHP 5.6)
+  app:
+    build: 
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: legado_php56
+    ports:
+      - "80:80"
+    volumes:
+      # Monta a pasta local 'htdocs' dentro do container
+      - ./htdocs:/var/www/html
+    environment:
+      - ALLOW_OVERRIDE=true
+    restart: unless-stopped
+    # Descomente abaixo se precisar conectar ao host (para acessar bancos locais fora do docker)
+    # extra_hosts:
+    #   - "host.docker.internal:host-gateway"
